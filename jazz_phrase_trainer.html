@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jazz Phrase Trainer - スマホ対応版</title>
+<style>
+body { font-family: monospace; background:#f5f5f5; text-align:center; margin:0; padding:0; }
+#controls { margin:10px auto; background:#fff; padding:10px; border-radius:8px; display:inline-block; max-width:95%; }
+#controls label, #controls input, #controls button { margin:5px; font-size:1em; }
+#noteButtons { margin:10px auto; display:flex; flex-wrap:wrap; justify-content:center; }
+.note-btn { display:inline-block; width:50px; height:50px; line-height:50px; margin:4px; border:1px solid #333; border-radius:8px; cursor:pointer; user-select:none; font-size:1.1em; }
+.note-btn.selected { background:#4caf50; color:white; }
+#phrase { margin-top:20px; font-size:2.5em; font-weight:bold; word-wrap:break-word; }
+input[type=range] { width:150px; }
+button { padding:8px 12px; font-size:1em; border-radius:5px; }
+</style>
+</head>
+<body>
+
+<h2>Jazz Phrase Trainer - スマホ対応版</h2>
+
+<div id="controls">
+<label>音数:
+  <input type="range" id="noteCountSlider" min="3" max="8" value="4" oninput="updateNoteCountLabel(this.value)">
+  <span id="noteCountLabel">4</span>
+</label>
+<br>
+<label>更新秒数:
+  <input type="range" id="intervalSlider" min="1" max="30" value="5" oninput="updateInterval(this.value)">
+  <span id="intervalLabel">5</span>
+</label>
+<button id="pauseBtn" onclick="togglePause()">一時停止</button>
+<button onclick="nextPhrase()">Next</button>
+</div>
+
+<div id="noteButtons"></div>
+
+<div id="phrase"></div>
+
+<script>
+let allNotes = ["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
+let pitchClasses = [];
+let currentNoteCount = 4;
+let intervalSeconds = 5;
+let intervalId;
+let isPaused = false;
+
+// 音ボタン作成
+const noteButtonsDiv = document.getElementById("noteButtons");
+allNotes.forEach(note => {
+  const btn = document.createElement("div");
+  btn.textContent = note;
+  btn.className = "note-btn";
+  btn.onclick = () => {
+    btn.classList.toggle("selected");
+    updateSelectedNotes();
+  };
+  noteButtonsDiv.appendChild(btn);
+});
+
+function updateSelectedNotes(){
+  const selected = document.querySelectorAll(".note-btn.selected");
+  pitchClasses = Array.from(selected).map(b=>b.textContent);
+  nextPhrase();
+}
+
+// 操作パネル
+function updateNoteCountLabel(v){ 
+  document.getElementById("noteCountLabel").textContent = v; 
+  currentNoteCount = parseInt(v); 
+}
+function updateInterval(v){ 
+  document.getElementById("intervalLabel").textContent = v; 
+  intervalSeconds = parseInt(v); 
+  startInterval(); 
+}
+
+// 一時停止 / 再開
+function togglePause(){
+  if(isPaused){
+    startInterval();
+    document.getElementById("pauseBtn").textContent = "一時停止";
+    isPaused = false;
+  } else {
+    clearInterval(intervalId);
+    document.getElementById("pauseBtn").textContent = "再開";
+    isPaused = true;
+  }
+}
+
+// フレーズ生成（重複抑制 + 連続同音→）
+function generatePhrase() {
+  if(pitchClasses.length === 0) return [];
+  const phrase = [];
+  let lastIndex = null;
+  let usedIndices = new Set();
+
+  for(let i=0;i<currentNoteCount;i++){
+    let candidateIndex;
+    let attempts = 0;
+
+    do {
+      let availableIndices = pitchClasses.map((_,idx)=>idx).filter(idx => !usedIndices.has(idx));
+      if(availableIndices.length === 0) availableIndices = pitchClasses.map((_,idx)=>idx);
+
+      candidateIndex = availableIndices[Math.floor(Math.random() * availableIndices.length)];
+
+      if(lastIndex !== null && candidateIndex === lastIndex){
+        if(Math.random() < 0.9) { attempts++; if(attempts>10) break; continue; }
+      }
+      break;
+    } while(true);
+
+    phrase.push(pitchClasses[candidateIndex]);
+    lastIndex = candidateIndex;
+    usedIndices.add(candidateIndex);
+  }
+
+  return phrase;
+}
+
+// ↑↓/→ランダム挿入
+function phraseToString(phrase){
+  if(phrase.length===0) return "";
+  let str = phrase[0];
+  for(let i=1;i<phrase.length;i++){
+    let arrow = (phrase[i] === phrase[i-1]) ? "→" : (Math.random()<0.5 ? "↑":"↓");
+    str += arrow + phrase[i];
+  }
+  return str;
+}
+
+// フレーズ表示
+function drawPhrase(phrase) {
+  document.getElementById("phrase").textContent = phraseToString(phrase);
+}
+
+// 次のフレーズ
+function nextPhrase() {
+  const phrase = generatePhrase();
+  drawPhrase(phrase);
+}
+
+// 自動更新
+function startInterval() {
+  clearInterval(intervalId);
+  if(!isPaused) intervalId = setInterval(nextPhrase, intervalSeconds*1000);
+}
+
+// 初期表示
+nextPhrase();
+startInterval();
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
